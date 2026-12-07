@@ -1,0 +1,118 @@
+<?php
+session_start();
+if (!isset($_SESSION['username']) || $_SESSION['role'] != 'canteen') {
+    header("Location: canteen_login.php");
+    exit();
+}
+
+// Database connection
+$conn = new mysqli("localhost", "root", "", "rail_madad");
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+// Handle AJAX status update
+if (isset($_POST['complaint_id'], $_POST['status'])) {
+    $id = intval($_POST['complaint_id']);
+    $status = $_POST['status'] === 'working' ? 'working' : 'resolve';
+    $stmt = $conn->prepare("UPDATE complaint1 SET status=? WHERE id=?");
+    $stmt->bind_param("si", $status, $id);
+    if ($stmt->execute()) {
+        echo json_encode(['success' => true]);
+    } else {
+        echo json_encode(['success' => false, 'error' => $stmt->error]);
+    }
+    exit();
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Canteen Dashboard - Rail Madad</title>
+  <style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        background-color:#2563eb;
+    }
+    .logout { text-align:right; margin:10px; color:white; }
+    table { width:100%; border-collapse: collapse; margin-top:20px; background-color:white;}
+    th, td { border:1px solid #ccc; padding:10px; text-align:left;}
+    th { background:#0078D7; color:white;}
+    button {
+        border:none;
+        padding:5px 10px;
+        border-radius:5px;
+        color:white;
+        cursor:pointer;
+    }
+    .working { background:red; }
+    .resolve { background:green; }
+  </style>
+</head>
+<body>
+
+<div class="logout">
+    Welcome <?php echo $_SESSION['username']; ?> (Canteen) |
+    <a href="admin_home.php" style="color:white;">Admin Home</a> |
+    <a href="adminlogout.php" style="color:white;">Logout</a>
+</div>
+
+<h2 style="color:white; text-align:center;">Canteen Dashboard - Complaints</h2>
+
+<table id="complaintsTable">
+    <tr>
+      <th>ID</th>
+      <th>Passenger</th>
+      <th>Complaint</th>
+      <th>Status</th>
+      <th>Created At</th>
+      <th>Action</th>
+    </tr>
+    <?php
+      $sql = "SELECT * FROM complaint1 WHERE category='canteen' ORDER BY created_at ASC";
+      $result = $conn->query($sql);
+      if ($result->num_rows > 0) {
+          while ($row = $result->fetch_assoc()) {
+              echo "<tr id='row_{$row['id']}'>
+                    <td>{$row['id']}</td>
+                    <td>{$row['passenger_name']}</td>
+                    <td>{$row['complaint_details']}</td>
+                    <td class='status'>{$row['status']}</td>
+                    <td>{$row['created_at']}</td>
+                    <td>
+                        <button class='working' onclick='updateStatus({$row['id']}, \"working\")'>Working</button>
+                        <button class='resolve' onclick='updateStatus({$row['id']}, \"resolve\")'>Resolve</button>
+                    </td>
+                    </tr>";
+          }
+      } else {
+          echo "<tr><td colspan='6'>No complaints found</td></tr>";
+      }
+    ?>
+</table>
+
+<script>
+function updateStatus(id, status) {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "", true);
+    xhr.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            const res = JSON.parse(xhr.responseText);
+            if (res.success) {
+                document.querySelector("#row_" + id + " .status").innerText = status;
+            } else {
+                alert("Error: " + res.error);
+            }
+        }
+    };
+    xhr.send("complaint_id=" + id + "&status=" + status);
+}
+</script>
+
+</body>
+</html>
+
+<?php $conn->close(); ?>
