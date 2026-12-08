@@ -149,7 +149,7 @@
 <div class="container">
   <div class="image-section"></div>
 
-  <form method="POST" action="http://127.0.0.1:5000/submit-complaint" enctype="multipart/form-data">
+  <action="/flask/submit-complaint" enctype="multipart/form-data">
     <h2>Register Your Complaint</h2>
 
     <div class="form-group">
